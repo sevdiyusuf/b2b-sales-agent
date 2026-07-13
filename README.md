@@ -71,3 +71,32 @@ Her API cevabı aşağıdaki header'ları içerir:
 
 * `X-Request-ID`
 * `X-Process-Time-Ms`
+
+## Database Migrations
+
+Create a migration:
+
+```powershell
+uv run alembic revision --autogenerate -m "migration description"
+```
+
+Apply migrations:
+
+```powershell
+uv run alembic upgrade head
+```
+
+Show current revision:
+
+```powershell
+uv run alembic current
+```
+
+Rollback one migration:
+
+```powershell
+uv run alembic downgrade -1
+```
+
+Application tables must be created and modified through Alembic migrations.
+Do not use Base.metadata.create_all() in application startup.
