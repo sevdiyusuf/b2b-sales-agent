@@ -103,7 +103,7 @@ export default async function Home() {
 
           <StatusCard
             title="PostgreSQL"
-            status={databaseHealth.status}
+            status={databaseHealth.status === "ready" ? "ok" : "error"}
             description={databaseHealth.message}
           />
         </section>

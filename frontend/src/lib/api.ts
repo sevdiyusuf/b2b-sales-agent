@@ -1,11 +1,21 @@
+export type ApiMeta = {
+  request_id: string;
+};
+
+export type ApiResponse<T> = {
+  data: T;
+  meta: ApiMeta;
+};
+
 export type ApplicationHealth = {
   status: "ok";
   service: string;
+  version: string;
   environment: string;
 };
 
 export type DatabaseHealth = {
-  status: "ok" | "error";
+  status: "ready" | "not_ready";
   database: "reachable" | "unreachable";
   message: string;
 };
@@ -28,9 +38,17 @@ async function fetchJson<T>(path: string): Promise<T> {
 }
 
 export async function getApplicationHealth(): Promise<ApplicationHealth> {
-  return fetchJson<ApplicationHealth>("/api/v1/health");
+  const response = await fetchJson<ApiResponse<ApplicationHealth>>(
+    "/api/v1/health/live",
+  );
+
+  return response.data;
 }
 
 export async function getDatabaseHealth(): Promise<DatabaseHealth> {
-  return fetchJson<DatabaseHealth>("/api/v1/health/database");
+  const response = await fetchJson<ApiResponse<DatabaseHealth>>(
+    "/api/v1/health/ready",
+  );
+
+  return response.data;
 }

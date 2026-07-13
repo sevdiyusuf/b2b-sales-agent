@@ -1,41 +1,63 @@
-from fastapi import APIRouter, Depends
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, Request, status
+from fastapi.responses import JSONResponse
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.api.dependencies import get_request_id
 from app.core.config import Settings, get_settings
 from app.infrastructure.database.session import get_database_session
-from app.schemas.health import (
-    ApplicationHealthResponse,
-    DatabaseHealthResponse,
-)
+from app.schemas.common import ApiResponse, ResponseMeta
+from app.schemas.health import LivenessData, ReadinessData
 
 router = APIRouter(prefix="/health", tags=["health"])
 
+SettingsDependency = Annotated[Settings, Depends(get_settings)]
+DatabaseSessionDependency = Annotated[
+    AsyncSession,
+    Depends(get_database_session),
+]
+RequestIdDependency = Annotated[str, Depends(get_request_id)]
+
 
 @router.get(
-    "",
-    response_model=ApplicationHealthResponse,
-    summary="Check application health",
+    "/live",
+    response_model=ApiResponse[LivenessData],
+    summary="Check application liveness",
 )
-async def application_health(
-    settings: Settings = Depends(get_settings),
-) -> ApplicationHealthResponse:
-    return ApplicationHealthResponse(
-        status="ok",
-        service=settings.app_name,
-        environment=settings.app_env,
+async def liveness(
+    settings: SettingsDependency,
+    request_id: RequestIdDependency,
+) -> ApiResponse[LivenessData]:
+    return ApiResponse[LivenessData](
+        data=LivenessData(
+            status="ok",
+            service=settings.app_name,
+            version=settings.app_version,
+            environment=settings.app_env,
+        ),
+        meta=ResponseMeta(request_id=request_id),
     )
 
 
 @router.get(
-    "/database",
-    response_model=DatabaseHealthResponse,
-    summary="Check PostgreSQL connectivity",
+    "/ready",
+    response_model=ApiResponse[ReadinessData],
+    summary="Check application readiness",
+    responses={
+        status.HTTP_503_SERVICE_UNAVAILABLE: {
+            "description": "A required dependency is unavailable."
+        }
+    },
 )
-async def database_health(
-    session: AsyncSession = Depends(get_database_session),
-) -> DatabaseHealthResponse:
+async def readiness(
+    request: Request,
+    session: DatabaseSessionDependency,
+) -> ApiResponse[ReadinessData] | JSONResponse:
+    request_id = get_request_id(request)
+
     try:
         result = await session.execute(
             text(
@@ -48,14 +70,27 @@ async def database_health(
         )
         row = result.one()
 
-        return DatabaseHealthResponse(
-            status="ok",
-            database="reachable",
-            message=(f"Connected to database '{row.database_name}' as user '{row.database_user}'."),
+        return ApiResponse[ReadinessData](
+            data=ReadinessData(
+                status="ready",
+                database="reachable",
+                message=(
+                    f"Connected to database '{row.database_name}' as user '{row.database_user}'."
+                ),
+            ),
+            meta=ResponseMeta(request_id=request_id),
         )
-    except SQLAlchemyError:
-        return DatabaseHealthResponse(
-            status="error",
-            database="unreachable",
-            message="PostgreSQL connection failed.",
+    except (SQLAlchemyError, OSError):
+        return JSONResponse(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            content={
+                "data": {
+                    "status": "not_ready",
+                    "database": "unreachable",
+                    "message": "PostgreSQL connection failed.",
+                },
+                "meta": {
+                    "request_id": request_id,
+                },
+            },
         )

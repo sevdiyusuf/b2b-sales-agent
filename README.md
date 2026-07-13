@@ -46,3 +46,28 @@ Frontend:
 uv run pytest
 uv run ruff check backend
 ```
+
+## Backend Health Checks
+
+### Liveness
+
+```text
+GET /api/v1/health/live
+```
+
+FastAPI uygulamasının çalıştığını kontrol eder.
+
+### Readiness
+
+```text
+GET /api/v1/health/ready
+```
+
+PostgreSQL gibi zorunlu altyapı bağımlılıklarının kullanılabilir olduğunu kontrol eder.
+
+### Request headers
+
+Her API cevabı aşağıdaki header'ları içerir:
+
+* `X-Request-ID`
+* `X-Process-Time-Ms`
