@@ -1,4 +1,4 @@
-# Environment
+# Secrets
 .env
 .env.*
 !.env.example
@@ -10,22 +10,31 @@ __pycache__/
 .pytest_cache/
 .ruff_cache/
 .mypy_cache/
+.coverage
+htmlcov/
 
-# Node
+# Node.js
 node_modules/
 .next/
+out/
 dist/
+coverage/
 
 # IDE
 .vscode/
 .idea/
 
-# OS
+# Operating system
 .DS_Store
 Thumbs.db
 
 # Logs
 *.log
+logs/
 
-# Local data
+# Runtime data
+data/
+uploads/
+
+# Private catalogs
 catalog-data/private/
