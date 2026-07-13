@@ -1,0 +1,7 @@
+[project]
+name = "b2b-sales-agent"
+version = "0.1.0"
+description = "AI-powered B2B technical sales operations platform"
+readme = "README.md"
+requires-python = ">=3.12,<3.13"
+dependencies = []
