@@ -1,6 +1,6 @@
 from uuid import UUID
 
-from sqlalchemy import select
+from sqlalchemy import case, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.domain.entities.product import Product
@@ -96,4 +96,47 @@ class SqlAlchemyProductRepository(ProductRepository):
 
         result = await self.session.execute(statement)
 
+        return [product_model_to_entity(model) for model in result.scalars().all()]
+
+    async def search(
+        self,
+        *,
+        query: str,
+        catalog_id: UUID | None = None,
+        manufacturer: str | None = None,
+        active_only: bool = True,
+        limit: int = 10,
+    ) -> list[Product]:
+        statement = select(ProductModel)
+
+        # Search conditions
+        search_pattern = f"%{query}%"
+        statement = statement.where(
+            (ProductModel.sku.ilike(search_pattern))
+            | (ProductModel.name.ilike(search_pattern))
+            | (ProductModel.description.ilike(search_pattern))
+        )
+
+        # Filters
+        if catalog_id is not None:
+            statement = statement.where(ProductModel.catalog_id == catalog_id)
+
+        if manufacturer is not None:
+            statement = statement.where(ProductModel.manufacturer.ilike(f"%{manufacturer}%"))
+
+        if active_only:
+            statement = statement.where(ProductModel.is_active.is_(True))
+
+        # Ordering with priority
+        statement = statement.order_by(
+            case((ProductModel.sku.ilike(query), 1), else_=2),
+            case((ProductModel.name.ilike(query), 1), else_=2),
+            ProductModel.name.asc(),
+            ProductModel.sku.asc(),
+        )
+
+        # Limit
+        statement = statement.limit(limit)
+
+        result = await self.session.execute(statement)
         return [product_model_to_entity(model) for model in result.scalars().all()]

@@ -5,6 +5,7 @@ from sqlalchemy.exc import IntegrityError
 
 from app.application.unit_of_work import UnitOfWork
 from app.core.exceptions import (
+    BusinessRuleError,
     ConflictError,
     ResourceNotFoundError,
 )
@@ -96,4 +97,48 @@ class ProductService:
             return await uow.products.list_all(
                 catalog_id=catalog_id,
                 active_only=active_only,
+            )
+
+    async def search(
+        self,
+        *,
+        query: str,
+        catalog_id: UUID | None = None,
+        manufacturer: str | None = None,
+        active_only: bool = True,
+        limit: int = 10,
+    ) -> list[Product]:
+        # Validate query
+        normalized_query = query.strip()
+        if not normalized_query:
+            raise BusinessRuleError("Search query cannot be empty.")
+        if len(normalized_query) > 250:
+            raise BusinessRuleError("Search query cannot exceed 250 characters.")
+
+        # Validate manufacturer
+        normalized_manufacturer = manufacturer.strip() if manufacturer is not None else None
+        if normalized_manufacturer == "":
+            normalized_manufacturer = None
+
+        # Validate limit
+        if not 1 <= limit <= 100:
+            raise BusinessRuleError("Limit must be between 1 and 100.")
+
+        async with self.uow_factory() as uow:
+            # Validate catalog exists if provided
+            if catalog_id is not None:
+                catalog = await uow.catalogs.get_by_id(catalog_id)
+                if catalog is None:
+                    raise ResourceNotFoundError(
+                        "Catalog was not found.",
+                        details={"catalog_id": str(catalog_id)},
+                    )
+
+            # Execute search (no commit needed for read operation)
+            return await uow.products.search(
+                query=normalized_query,
+                catalog_id=catalog_id,
+                manufacturer=normalized_manufacturer,
+                active_only=active_only,
+                limit=limit,
             )

@@ -29,3 +29,15 @@ class ProductRepository(ABC):
         active_only: bool = True,
     ) -> list[Product]:
         raise NotImplementedError
+
+    @abstractmethod
+    async def search(
+        self,
+        *,
+        query: str,
+        catalog_id: UUID | None = None,
+        manufacturer: str | None = None,
+        active_only: bool = True,
+        limit: int = 10,
+    ) -> list[Product]:
+        raise NotImplementedError

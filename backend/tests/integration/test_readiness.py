@@ -1,14 +1,11 @@
 import pytest
-from app.main import app
-from fastapi.testclient import TestClient
 
 pytestmark = pytest.mark.integration
 
-client = TestClient(app)
 
-
-def test_readiness_connects_to_postgresql() -> None:
-    response = client.get("/api/v1/health/ready")
+@pytest.mark.asyncio
+async def test_readiness_connects_to_postgresql(async_test_client) -> None:
+    response = await async_test_client.get("/api/v1/health/ready")
 
     assert response.status_code == 200
 
