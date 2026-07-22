@@ -120,6 +120,51 @@ uv run python -m app.scripts.catalog_tools get GERCEK_PRODUCT_UUID
 - Sonuçları ToolResult JSON sözleşmesiyle yazdırır
 - Başarısız sonuçlarda exit code 1 döndürür
 
+## Technical Request Analysis Smoke Test
+
+Bu bölüm, teknik talep analiz script'ini gerçek OpenAI structured-output çağrısı ile manuel doğrulamak için kullanılır.
+
+### Güvenlik ve Ön Koşullar
+
+- OpenAI API key gereklidir.
+- `.env` dosyası Git'e commit edilmemelidir.
+- API key terminal çıktısında, ekran görüntülerinde veya dokümantasyonda paylaşılmamalıdır.
+- Gerçek API çağrısı kullanım maliyeti oluşturabilir.
+- Varsayılan model `gpt-5.6-terra` değeridir ve `OPENAI_MODEL` ile değiştirilebilir.
+- Script database veya PostgreSQL bağlantısı gerektirmez.
+- Script başarılı çağrıda `TechnicalRequestAnalysis` sözleşmesine uyan JSON döner.
+- Başarılı çağrı exit code `0`, kontrollü hata exit code `1`, argparse kullanım hatası exit code `2` döndürür.
+
+### `.env` Hazırlığı
+
+- Mevcut `.env` dosyanız yoksa `.env.example` dosyasını `.env` olarak kopyalayabilirsiniz.
+- Mevcut `.env` dosyası varsa üzerine yazmayın; yalnızca gerekli `OPENAI_*` alanlarını dikkatli şekilde güncelleyin.
+- `OPENAI_API_KEY` satırına gerçek anahtarı yalnızca kendi yerel ortamınızda girin.
+
+### PowerShell Hazırlığı
+
+```powershell
+$env:PYTHONPATH = (Resolve-Path "backend/src").Path
+```
+
+### Metinle Çalıştırma
+
+```powershell
+uv run python -m app.scripts.analyze_technical_request `
+  --text "5 adet Siemens S7-1200 PLC ve 10 adet 24V DC güç kaynağı gerekiyor."
+
+$LASTEXITCODE
+```
+
+### Dosyadan Çalıştırma
+
+```powershell
+uv run python -m app.scripts.analyze_technical_request `
+  --file request.txt
+
+$LASTEXITCODE
+```
+
 ### Doğrulama Komutları
 
 ```powershell
