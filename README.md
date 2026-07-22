@@ -120,7 +120,7 @@ uv run python -m app.scripts.catalog_tools get GERCEK_PRODUCT_UUID
 - Sonuçları ToolResult JSON sözleşmesiyle yazdırır
 - Başarısız sonuçlarda exit code 1 döndürür
 
-## Technical Request Analysis Smoke Test
+## Technical Request Analysis Smoke Test (OpenAI)
 
 Bu bölüm, teknik talep analiz script'ini gerçek OpenAI structured-output çağrısı ile manuel doğrulamak için kullanılır.
 
@@ -132,12 +132,12 @@ Bu bölüm, teknik talep analiz script'ini gerçek OpenAI structured-output ça�
 - Gerçek API çağrısı kullanım maliyeti oluşturabilir.
 - Varsayılan model `gpt-5.6-terra` değeridir ve `OPENAI_MODEL` ile değiştirilebilir.
 - Script database veya PostgreSQL bağlantısı gerektirmez.
-- Script başarılı çağrıda `TechnicalRequestAnalysis` sözleşmesine uyan JSON döner.
-- Başarılı çağrı exit code `0`, kontrollü hata exit code `1`, argparse kullanım hatası exit code `2` döndürür.
+- Başarılı çağrı exit code `0`, kontrollü hata exit code `1`, argparse kullanım hatası exit code `2` döner.
 
 ### `.env` Hazırlığı
 
 - Mevcut `.env` dosyanız yoksa `.env.example` dosyasını `.env` olarak kopyalayabilirsiniz.
+- `LLM_PROVIDER=openai` olarak ayarlayın.
 - Mevcut `.env` dosyası varsa üzerine yazmayın; yalnızca gerekli `OPENAI_*` alanlarını dikkatli şekilde güncelleyin.
 - `OPENAI_API_KEY` satırına gerçek anahtarı yalnızca kendi yerel ortamınızda girin.
 
@@ -145,6 +145,58 @@ Bu bölüm, teknik talep analiz script'ini gerçek OpenAI structured-output ça�
 
 ```powershell
 $env:PYTHONPATH = (Resolve-Path "backend/src").Path
+```
+
+### Metinle Çalıştırma
+
+```powershell
+uv run python -m app.scripts.analyze_technical_request `
+  --text "5 adet Siemens S7-1200 PLC ve 10 adet 24V DC güç kaynağı gerekiyor."
+
+$LASTEXITCODE
+```
+
+### Dosyadan Çalıştırma
+
+```powershell
+uv run python -m app.scripts.analyze_technical_request `
+  --file request.txt
+
+$LASTEXITCODE
+```
+
+## Local Ollama LangGraph Smoke Test
+
+Bu bölüm, teknik talep analiz script'ini yerel Ollama ve gerçek LangGraph akışı ile manuel doğrulamak için kullanılır.
+
+### Güvenlik ve Ön Koşullar
+
+- Ollama yerel olarak kurulu ve çalışıyor olmalıdır.
+- Bu akış OpenAI API key gerektirmez.
+- Yerel çalışmada API kullanım ücreti oluşmaz.
+- Model bilgisayar kaynaklarını kullanır.
+- İlk model yüklemesi sonraki çağrılardan daha yavaş olabilir.
+- Varsayılan model `llama3.1:8b`.
+- `ollama list` ile yüklü modeller görülebilir.
+- Script database veya PostgreSQL bağlantısı gerektirmez.
+- Ancak shared Settings nedeniyle mevcut `DATABASE_URL` config değeri yine bulunmalıdır.
+- API key veya talep metni hata JSON'ına yazılmaz.
+- Script gerçek compiled LangGraph'ı `ainvoke()` ile çalıştırır.
+- Success final state status `completed` ve exit code `0`.
+- Controlled failure status `failed` ve exit code `1`.
+
+### `.env` Hazırlığı
+
+- Mevcut `.env` dosyanız yoksa `.env.example` dosyasını `.env` olarak kopyalayabilirsiniz.
+- Varsayılan ayarlar `LLM_PROVIDER=ollama` olarak gelir.
+- Gerekirse `OLLAMA_HOST`, `OLLAMA_MODEL`, `OLLAMA_TIMEOUT_SECONDS` ayarlarını güncelleyin.
+
+### PowerShell Hazırlığı
+
+```powershell
+$env:PYTHONPATH = (Resolve-Path "backend/src").Path
+
+ollama list
 ```
 
 ### Metinle Çalıştırma

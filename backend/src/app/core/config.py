@@ -18,10 +18,13 @@ class Settings(BaseSettings):
     log_level: str = "INFO"
     log_json: bool = True
 
-    llm_provider: str = "openai"
+    llm_provider: str = "ollama"
     openai_api_key: SecretStr | None = Field(default=None, repr=False)
     openai_model: str = "gpt-5.6-terra"
     openai_timeout_seconds: float = 60.0
+    ollama_host: str = "http://127.0.0.1:11434"
+    ollama_model: str = "llama3.1:8b"
+    ollama_timeout_seconds: float = 120.0
 
     cors_origins: list[str] = [
         "http://localhost:3000",
@@ -70,6 +73,29 @@ class Settings(BaseSettings):
     def validate_openai_timeout_seconds(cls, value: float) -> float:
         if value <= 0:
             raise ValueError("OpenAI timeout must be greater than zero.")
+        return value
+
+    @field_validator("ollama_host")
+    @classmethod
+    def normalize_ollama_host(cls, value: str) -> str:
+        normalized = value.strip()
+        if not normalized:
+            raise ValueError("Ollama host cannot be empty.")
+        return normalized
+
+    @field_validator("ollama_model")
+    @classmethod
+    def normalize_ollama_model(cls, value: str) -> str:
+        normalized = value.strip()
+        if not normalized:
+            raise ValueError("Ollama model cannot be empty.")
+        return normalized
+
+    @field_validator("ollama_timeout_seconds")
+    @classmethod
+    def validate_ollama_timeout_seconds(cls, value: float) -> float:
+        if value <= 0:
+            raise ValueError("Ollama timeout must be greater than zero.")
         return value
 
 

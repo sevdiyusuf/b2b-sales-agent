@@ -5,6 +5,14 @@ import sys
 from pathlib import Path
 from uuid import uuid4
 
+from pydantic import TypeAdapter
+
+from app.agents.technical_request import (
+    AgentStatus,
+    TechnicalRequestAgentState,
+    create_initial_technical_request_state,
+    create_technical_request_graph,
+)
 from app.application.services.technical_request_analyzer import TechnicalRequestAnalyzer
 from app.core.config import get_settings
 from app.core.exceptions import ApplicationError
@@ -69,14 +77,17 @@ async def run_cli() -> int:
             return 1
 
     context = LLMContext(request_id=request_id)
+    state_adapter = TypeAdapter(TechnicalRequestAgentState)
 
     try:
+        initial_state = create_initial_technical_request_state(
+            request_text=request_text,
+            context=context,
+        )
         async with create_llm_provider(settings) as provider:
             analyzer = TechnicalRequestAnalyzer(provider=provider)
-            response = await analyzer.analyze(
-                request_text=request_text,
-                context=context,
-            )
+            graph = create_technical_request_graph(analyzer=analyzer)
+            result = await graph.ainvoke(initial_state)
     except LLMError as exc:
         _print_error_json(
             request_id=request_id,
@@ -93,8 +104,9 @@ async def run_cli() -> int:
         )
         return 1
 
-    print(response.model_dump_json(indent=2))
-    return 0
+    print(state_adapter.dump_json(result, indent=2).decode("utf-8"))
+    exit_code = 0 if result["status"] == AgentStatus.completed else 1
+    return exit_code
 
 
 def main() -> None:
