@@ -59,24 +59,13 @@ async def readiness(
     request_id = get_request_id(request)
 
     try:
-        result = await session.execute(
-            text(
-                """
-                SELECT
-                    current_database() AS database_name,
-                    current_user AS database_user
-                """
-            )
-        )
-        row = result.one()
+        await session.execute(text("SELECT 1"))
 
         return ApiResponse[ReadinessData](
             data=ReadinessData(
                 status="ready",
                 database="reachable",
-                message=(
-                    f"Connected to database '{row.database_name}' as user '{row.database_user}'."
-                ),
+                message="PostgreSQL connection succeeded.",
             ),
             meta=ResponseMeta(request_id=request_id),
         )
