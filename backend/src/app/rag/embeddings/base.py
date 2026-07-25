@@ -7,8 +7,7 @@ from .models import EmbeddingRequest, EmbeddingResponse
 class BaseEmbeddingProvider(ABC):
     @property
     @abstractmethod
-    def provider_name(self) -> str:
-        ...
+    def provider_name(self) -> str: ...
 
     @abstractmethod
     async def embed(
@@ -16,5 +15,4 @@ class BaseEmbeddingProvider(ABC):
         *,
         request: EmbeddingRequest,
         context: EmbeddingContext,
-    ) -> EmbeddingResponse:
-        ...
+    ) -> EmbeddingResponse: ...

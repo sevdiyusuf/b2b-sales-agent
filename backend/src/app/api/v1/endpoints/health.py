@@ -6,7 +6,7 @@ from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.dependencies import get_request_id
+from app.api.dependencies import RequestIdDependency, get_request_id
 from app.core.config import Settings, get_settings
 from app.infrastructure.database.session import get_database_session
 from app.schemas.common import ApiResponse, ResponseMeta
@@ -19,7 +19,6 @@ DatabaseSessionDependency = Annotated[
     AsyncSession,
     Depends(get_database_session),
 ]
-RequestIdDependency = Annotated[str, Depends(get_request_id)]
 
 
 @router.get(

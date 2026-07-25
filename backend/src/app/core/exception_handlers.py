@@ -8,12 +8,9 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.core.config import Settings
 from app.core.exceptions import ApplicationError
+from app.core.request import get_request_id
 
 logger = logging.getLogger("app.exception")
-
-
-def get_request_id(request: Request) -> str:
-    return getattr(request.state, "request_id", "unknown")
 
 
 def error_payload(

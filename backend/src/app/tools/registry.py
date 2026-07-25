@@ -13,6 +13,10 @@ from app.tools.result import ToolError, ToolResult, ToolResultMeta
 logger = logging.getLogger(__name__)
 
 
+def _elapsed_ms(start_time: float) -> float:
+    return (time.perf_counter() - start_time) * 1000
+
+
 class ToolRegistry:
     def __init__(self) -> None:
         self._tools: dict[str, BaseTool[Any, Any]] = {}
@@ -42,50 +46,26 @@ class ToolRegistry:
         try:
             tool = self.get(name)
         except ToolNotFoundError as e:
-            duration_ms = (time.perf_counter() - start_time) * 1000
-            logger.warning(
-                "Tool execution failed",
-                extra={
-                    "tool": name,
-                    "request_id": context.request_id,
-                    "success": False,
-                    "duration_ms": duration_ms,
-                },
-            )
-            return ToolResult(
-                success=False,
-                tool=name,
+            return self._failure_result(
+                name=name,
+                context=context,
+                start_time=start_time,
+                log_message="Tool execution failed",
                 error=ToolError(code=e.code, message=e.message),
-                meta=ToolResultMeta(
-                    request_id=context.request_id,
-                    duration_ms=duration_ms,
-                ),
             )
 
         try:
             validated_input = tool.input_model(**input_data)
         except ValidationError as e:
-            duration_ms = (time.perf_counter() - start_time) * 1000
-            logger.warning(
-                "Tool input validation failed",
-                extra={
-                    "tool": name,
-                    "request_id": context.request_id,
-                    "success": False,
-                    "duration_ms": duration_ms,
-                },
-            )
-            return ToolResult(
-                success=False,
-                tool=name,
+            return self._failure_result(
+                name=name,
+                context=context,
+                start_time=start_time,
+                log_message="Tool input validation failed",
                 error=ToolError(
                     code="TOOL_INPUT_VALIDATION_ERROR",
                     message="Invalid tool input",
                     details=e.errors(),
-                ),
-                meta=ToolResultMeta(
-                    request_id=context.request_id,
-                    duration_ms=duration_ms,
                 ),
             )
 
@@ -93,62 +73,39 @@ class ToolRegistry:
             output = await tool.run(validated_input, context)
             validated_output = tool.output_model.model_validate(output)
         except ApplicationError as e:
-            duration_ms = (time.perf_counter() - start_time) * 1000
-            logger.warning(
-                "Tool execution failed with application error",
-                extra={
-                    "tool": name,
-                    "request_id": context.request_id,
-                    "success": False,
-                    "duration_ms": duration_ms,
-                },
-            )
-            return ToolResult(
-                success=False,
-                tool=name,
+            return self._failure_result(
+                name=name,
+                context=context,
+                start_time=start_time,
+                log_message="Tool execution failed with application error",
                 error=ToolError(
                     code=e.code,
                     message=e.message,
                     details=e.details,
                 ),
-                meta=ToolResultMeta(
-                    request_id=context.request_id,
-                    duration_ms=duration_ms,
-                ),
             )
         except Exception:
-            duration_ms = (time.perf_counter() - start_time) * 1000
-            logger.error(
-                "Tool execution failed with unexpected error",
-                extra={
-                    "tool": name,
-                    "request_id": context.request_id,
-                    "success": False,
-                    "duration_ms": duration_ms,
-                },
-            )
-            return ToolResult(
-                success=False,
-                tool=name,
+            return self._failure_result(
+                name=name,
+                context=context,
+                start_time=start_time,
+                log_message="Tool execution failed with unexpected error",
                 error=ToolError(
                     code="TOOL_EXECUTION_ERROR",
                     message="An unexpected error occurred during tool execution",
                 ),
-                meta=ToolResultMeta(
-                    request_id=context.request_id,
-                    duration_ms=duration_ms,
-                ),
+                log_level=logging.ERROR,
             )
 
-        duration_ms = (time.perf_counter() - start_time) * 1000
+        duration_ms = _elapsed_ms(start_time)
         logger.info(
             "Tool executed successfully",
-            extra={
-                "tool": name,
-                "request_id": context.request_id,
-                "success": True,
-                "duration_ms": duration_ms,
-            },
+            extra=self._log_extra(
+                name=name,
+                context=context,
+                duration_ms=duration_ms,
+                success=True,
+            ),
         )
         return ToolResult(
             success=True,
@@ -159,3 +116,49 @@ class ToolRegistry:
                 duration_ms=duration_ms,
             ),
         )
+
+    def _failure_result(
+        self,
+        *,
+        name: str,
+        context: ToolContext,
+        start_time: float,
+        log_message: str,
+        error: ToolError,
+        log_level: int = logging.WARNING,
+    ) -> ToolResult[Any]:
+        duration_ms = _elapsed_ms(start_time)
+        logger.log(
+            log_level,
+            log_message,
+            extra=self._log_extra(
+                name=name,
+                context=context,
+                duration_ms=duration_ms,
+                success=False,
+            ),
+        )
+        return ToolResult(
+            success=False,
+            tool=name,
+            error=error,
+            meta=ToolResultMeta(
+                request_id=context.request_id,
+                duration_ms=duration_ms,
+            ),
+        )
+
+    def _log_extra(
+        self,
+        *,
+        name: str,
+        context: ToolContext,
+        duration_ms: float,
+        success: bool,
+    ) -> dict[str, Any]:
+        return {
+            "tool": name,
+            "request_id": context.request_id,
+            "success": success,
+            "duration_ms": duration_ms,
+        }

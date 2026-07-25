@@ -1,8 +1,8 @@
 from enum import StrEnum
 from math import isfinite
-from typing import Annotated, Any
+from typing import Any
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, field_validator, model_validator
 
 
 class EmbeddingPurpose(StrEnum):

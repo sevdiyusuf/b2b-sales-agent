@@ -1,10 +1,9 @@
-class EmbeddingError(Exception):
+from app.core.errors import CodedError
+
+
+class EmbeddingError(CodedError):
     code: str = "EMBEDDING_ERROR"
     retryable: bool = False
-
-    def __init__(self, message: str) -> None:
-        super().__init__(message)
-        self.message = message
 
 
 class EmbeddingConfigurationError(EmbeddingError):
@@ -31,8 +30,7 @@ class EmbeddingProviderError(EmbeddingError):
     code: str = "EMBEDDING_PROVIDER_ERROR"
 
     def __init__(self, message: str, retryable: bool = False) -> None:
-        super().__init__(message)
-        self.retryable = retryable
+        super().__init__(message, retryable=retryable)
 
 
 class EmbeddingResponseValidationError(EmbeddingError):

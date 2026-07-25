@@ -1,28 +1,17 @@
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Query, status
+from fastapi import APIRouter, Query, status
 
 from app.api.dependencies import (
-    get_product_service,
-    get_request_id,
+    ProductServiceDependency,
+    RequestIdDependency,
 )
-from app.application.services.product_service import ProductService
 from app.domain.entities.product import Product
 from app.schemas.common import ApiResponse, ResponseMeta
 from app.schemas.product import ProductCreate, ProductRead
 
 router = APIRouter(prefix="/products", tags=["products"])
-
-ProductServiceDependency = Annotated[
-    ProductService,
-    Depends(get_product_service),
-]
-
-RequestIdDependency = Annotated[
-    str,
-    Depends(get_request_id),
-]
 
 
 def to_product_read(product: Product) -> ProductRead:

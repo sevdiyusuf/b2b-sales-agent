@@ -8,29 +8,25 @@ from app.llm.base import BaseLLMProvider
 from app.llm.context import LLMContext
 from app.llm.exceptions import (
     LLMAuthenticationError,
-    LLMConfigurationError,
     LLMError,
     LLMProviderError,
     LLMRateLimitError,
-    LLMResponseValidationError,
     LLMTimeoutError,
 )
-from app.llm.models import LLMRequest, LLMResponse, LLMResponseMeta, LLMUsage
+from app.llm.models import LLMRequest, LLMResponse, LLMUsage
 
 
 class OllamaLLMProvider(BaseLLMProvider):
+    display_name = "Ollama"
+
     def __init__(
         self,
         *,
         client: AsyncClient,
         model: str,
     ) -> None:
-        normalized_model = model.strip()
-        if not normalized_model:
-            raise LLMConfigurationError("Ollama model cannot be empty.")
-
+        super().__init__(model=model)
         self._client = client
-        self._model = normalized_model
 
     @property
     def provider_name(self) -> str:
@@ -44,13 +40,7 @@ class OllamaLLMProvider(BaseLLMProvider):
         context: LLMContext,
     ) -> LLMResponse[OutputT]:
         start_time = time.perf_counter()
-        input_messages = [
-            {
-                "role": message.role.value,
-                "content": message.content,
-            }
-            for message in request.messages
-        ]
+        input_messages = self._build_input_messages(request)
 
         response = await self._chat(
             input_messages=input_messages,
@@ -61,36 +51,23 @@ class OllamaLLMProvider(BaseLLMProvider):
             message = getattr(response, "message", None)
             content = getattr(message, "content", None)
             if content is None or not isinstance(content, str) or not content.strip():
-                raise LLMResponseValidationError("Ollama did not return valid structured output.")
+                raise self._invalid_structured_output_error()
 
             output = output_model.model_validate_json(content)
             if not isinstance(output, output_model):
-                raise LLMResponseValidationError("Ollama did not return valid structured output.")
+                raise self._invalid_structured_output_error()
 
-            usage = self._extract_usage(response)
-            duration_ms = (time.perf_counter() - start_time) * 1000
-
-            response_model = getattr(response, "model", None)
-            normalized_response_model = (
-                response_model.strip() if isinstance(response_model, str) else ""
-            )
-
-            return LLMResponse[OutputT](
+            return self._build_response(
                 output=output,
-                meta=LLMResponseMeta(
-                    request_id=context.request_id,
-                    provider=self.provider_name,
-                    model=normalized_response_model or self._model,
-                    duration_ms=duration_ms,
-                    usage=usage,
-                ),
+                usage=self._extract_usage(response),
+                response=response,
+                context=context,
+                start_time=start_time,
             )
         except LLMError:
             raise
         except ValidationError as exc:
-            raise LLMResponseValidationError(
-                "Ollama did not return valid structured output."
-            ) from exc
+            raise self._invalid_structured_output_error() from exc
 
     async def _chat[OutputT: BaseModel](
         self,
@@ -125,9 +102,7 @@ class OllamaLLMProvider(BaseLLMProvider):
                 retryable=False,
             ) from exc
         except ValidationError as exc:
-            raise LLMResponseValidationError(
-                "Ollama did not return valid structured output."
-            ) from exc
+            raise self._invalid_structured_output_error() from exc
 
     def _extract_usage(self, response: object) -> LLMUsage:
         input_tokens = getattr(response, "prompt_eval_count", None)
@@ -136,7 +111,7 @@ class OllamaLLMProvider(BaseLLMProvider):
         if not self._is_valid_token_count(input_tokens) or not self._is_valid_token_count(
             output_tokens
         ):
-            raise LLMResponseValidationError("Ollama did not return usage information.")
+            raise self._missing_usage_error()
 
         try:
             return LLMUsage(
@@ -145,7 +120,7 @@ class OllamaLLMProvider(BaseLLMProvider):
                 total_tokens=input_tokens + output_tokens,
             )
         except ValidationError as exc:
-            raise LLMResponseValidationError("Ollama did not return usage information.") from exc
+            raise self._missing_usage_error() from exc
 
     def _map_response_error(self, error: ResponseError) -> LLMError:
         status_code = getattr(error, "status_code", None)

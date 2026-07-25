@@ -16,24 +16,20 @@ from app.llm.base import BaseLLMProvider
 from app.llm.context import LLMContext
 from app.llm.exceptions import (
     LLMAuthenticationError,
-    LLMConfigurationError,
     LLMError,
     LLMProviderError,
     LLMRateLimitError,
-    LLMResponseValidationError,
     LLMTimeoutError,
 )
-from app.llm.models import LLMRequest, LLMResponse, LLMResponseMeta, LLMUsage
+from app.llm.models import LLMRequest, LLMResponse, LLMUsage
 
 
 class OpenAILLMProvider(BaseLLMProvider):
-    def __init__(self, *, client: AsyncOpenAI, model: str) -> None:
-        normalized_model = model.strip()
-        if not normalized_model:
-            raise LLMConfigurationError("OpenAI model cannot be empty.")
+    display_name = "OpenAI"
 
+    def __init__(self, *, client: AsyncOpenAI, model: str) -> None:
+        super().__init__(model=model)
         self._client = client
-        self._model = normalized_model
 
     @property
     def provider_name(self) -> str:
@@ -47,13 +43,7 @@ class OpenAILLMProvider(BaseLLMProvider):
         context: LLMContext,
     ) -> LLMResponse[OutputT]:
         start_time = time.perf_counter()
-        input_messages = [
-            {
-                "role": message.role.value,
-                "content": message.content,
-            }
-            for message in request.messages
-        ]
+        input_messages = self._build_input_messages(request)
 
         try:
             response = await self._client.responses.parse(
@@ -82,9 +72,7 @@ class OpenAILLMProvider(BaseLLMProvider):
                 retryable=retryable,
             ) from exc
         except ValidationError as exc:
-            raise LLMResponseValidationError(
-                "OpenAI did not return valid structured output."
-            ) from exc
+            raise self._invalid_structured_output_error() from exc
         except APIError as exc:
             raise LLMProviderError(
                 "OpenAI provider request failed.",
@@ -96,44 +84,31 @@ class OpenAILLMProvider(BaseLLMProvider):
         try:
             output = getattr(response, "output_parsed", None)
             if output is None or not isinstance(output, output_model):
-                raise LLMResponseValidationError("OpenAI did not return valid structured output.")
+                raise self._invalid_structured_output_error()
 
-            usage = self._extract_usage(response)
-            duration_ms = (time.perf_counter() - start_time) * 1000
-
-            response_model = getattr(response, "model", None)
-            normalized_response_model = (
-                response_model.strip() if isinstance(response_model, str) else ""
-            )
-
-            return LLMResponse[OutputT](
+            return self._build_response(
                 output=output,
-                meta=LLMResponseMeta(
-                    request_id=context.request_id,
-                    provider=self.provider_name,
-                    model=normalized_response_model or self._model,
-                    duration_ms=duration_ms,
-                    usage=usage,
-                ),
+                usage=self._extract_usage(response),
+                response=response,
+                context=context,
+                start_time=start_time,
             )
         except LLMError:
             raise
         except ValidationError as exc:
-            raise LLMResponseValidationError(
-                "OpenAI did not return valid structured output."
-            ) from exc
+            raise self._invalid_structured_output_error() from exc
 
     def _extract_usage(self, response: Any) -> LLMUsage:
         usage = getattr(response, "usage", None)
         if usage is None:
-            raise LLMResponseValidationError("OpenAI did not return usage information.")
+            raise self._missing_usage_error()
 
         input_tokens = getattr(usage, "input_tokens", None)
         output_tokens = getattr(usage, "output_tokens", None)
         total_tokens = getattr(usage, "total_tokens", None)
 
         if input_tokens is None or output_tokens is None or total_tokens is None:
-            raise LLMResponseValidationError("OpenAI did not return usage information.")
+            raise self._missing_usage_error()
 
         return LLMUsage(
             input_tokens=input_tokens,
