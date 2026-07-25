@@ -49,8 +49,8 @@ def _read_request_text_from_file(path_value: str) -> str:
     path = Path(path_value)
     try:
         return path.read_text(encoding="utf-8")
-    except OSError as exc:
-        raise ValueError("Could not read request file.") from exc
+    except (OSError, UnicodeDecodeError) as exc:
+        raise ValueError(f"Could not read request file '{path_value}': {exc}") from exc
 
 
 async def run_cli() -> int:
@@ -68,11 +68,11 @@ async def run_cli() -> int:
     else:
         try:
             request_text = _read_request_text_from_file(args.file)
-        except ValueError:
+        except ValueError as exc:
             _print_error_json(
                 request_id=request_id,
                 code="INPUT_FILE_ERROR",
-                message="Could not read request file.",
+                message=str(exc),
             )
             return 1
 

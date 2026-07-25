@@ -50,6 +50,8 @@ class ToolRegistry:
                     "request_id": context.request_id,
                     "success": False,
                     "duration_ms": duration_ms,
+                    "error_code": e.code,
+                    "error_message": e.message,
                 },
             )
             return ToolResult(
@@ -73,6 +75,8 @@ class ToolRegistry:
                     "request_id": context.request_id,
                     "success": False,
                     "duration_ms": duration_ms,
+                    "error_code": "TOOL_INPUT_VALIDATION_ERROR",
+                    "validation_errors": e.errors(),
                 },
             )
             return ToolResult(
@@ -101,6 +105,8 @@ class ToolRegistry:
                     "request_id": context.request_id,
                     "success": False,
                     "duration_ms": duration_ms,
+                    "error_code": e.code,
+                    "error_message": e.message,
                 },
             )
             return ToolResult(
@@ -116,15 +122,16 @@ class ToolRegistry:
                     duration_ms=duration_ms,
                 ),
             )
-        except Exception:
+        except Exception as e:
             duration_ms = (time.perf_counter() - start_time) * 1000
-            logger.error(
+            logger.exception(
                 "Tool execution failed with unexpected error",
                 extra={
                     "tool": name,
                     "request_id": context.request_id,
                     "success": False,
                     "duration_ms": duration_ms,
+                    "exception_type": type(e).__name__,
                 },
             )
             return ToolResult(
