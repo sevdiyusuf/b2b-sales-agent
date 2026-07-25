@@ -1,3 +1,4 @@
+import logging
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Request, status
@@ -11,6 +12,8 @@ from app.core.config import Settings, get_settings
 from app.infrastructure.database.session import get_database_session
 from app.schemas.common import ApiResponse, ResponseMeta
 from app.schemas.health import LivenessData, ReadinessData
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/health", tags=["health"])
 
@@ -80,7 +83,16 @@ async def readiness(
             ),
             meta=ResponseMeta(request_id=request_id),
         )
-    except (SQLAlchemyError, OSError):
+    except (SQLAlchemyError, OSError) as exception:
+        logger.warning(
+            "readiness_check_failed",
+            exc_info=exception,
+            extra={
+                "request_id": request_id,
+                "exception_type": type(exception).__name__,
+            },
+        )
+
         return JSONResponse(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             content={

@@ -24,17 +24,39 @@ const API_URL =
   process.env.NEXT_PUBLIC_API_URL ?? "http://127.0.0.1:8000";
 
 async function fetchJson<T>(path: string): Promise<T> {
-  const response = await fetch(`${API_URL}${path}`, {
-    cache: "no-store",
-  });
+  let response: Response;
+
+  try {
+    response = await fetch(`${API_URL}${path}`, {
+      cache: "no-store",
+    });
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : String(error);
+
+    throw new Error(`API request to ${path} failed: ${reason}`, {
+      cause: error,
+    });
+  }
 
   if (!response.ok) {
+    const body = await response.text().catch(() => "");
+    const detail = body.trim() ? ` - ${body.trim().slice(0, 500)}` : "";
+
     throw new Error(
-      `API request failed: ${response.status} ${response.statusText}`,
+      `API request to ${path} failed: ${response.status} ${response.statusText}${detail}`,
     );
   }
 
-  return response.json() as Promise<T>;
+  try {
+    return (await response.json()) as T;
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : String(error);
+
+    throw new Error(
+      `API response from ${path} was not valid JSON: ${reason}`,
+      { cause: error },
+    );
+  }
 }
 
 export async function getApplicationHealth(): Promise<ApplicationHealth> {

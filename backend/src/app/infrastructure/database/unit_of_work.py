@@ -36,13 +36,16 @@ class SqlAlchemyUnitOfWork(UnitOfWork):
         exc_value: BaseException | None,
         traceback: TracebackType | None,
     ) -> None:
-        if self.session is None:
+        session = self.session
+        if session is None:
             return
 
-        if exc_type is not None:
-            await self.rollback()
-
-        await self.session.close()
+        try:
+            if exc_type is not None:
+                await self.rollback()
+        finally:
+            await session.close()
+            self.session = None
 
     async def commit(self) -> None:
         if self.session is None:
