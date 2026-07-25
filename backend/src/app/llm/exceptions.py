@@ -1,10 +1,9 @@
-class LLMError(Exception):
+from app.core.errors import CodedError
+
+
+class LLMError(CodedError):
     code: str = "LLM_ERROR"
     retryable: bool = False
-
-    def __init__(self, message: str) -> None:
-        super().__init__(message)
-        self.message = message
 
 
 class LLMConfigurationError(LLMError):
@@ -31,8 +30,7 @@ class LLMProviderError(LLMError):
     code: str = "LLM_PROVIDER_ERROR"
 
     def __init__(self, message: str, retryable: bool = False) -> None:
-        super().__init__(message)
-        self.retryable = retryable
+        super().__init__(message, retryable=retryable)
 
 
 class LLMResponseValidationError(LLMError):

@@ -3,6 +3,8 @@ from uuid import UUID
 
 from pydantic import BaseModel, Field, field_validator
 
+from app.schemas.validators import normalize_lowercase, strip_optional_text
+
 
 class CatalogCreate(BaseModel):
     name: str = Field(min_length=2, max_length=200)
@@ -19,16 +21,12 @@ class CatalogCreate(BaseModel):
     @field_validator("name", "description")
     @classmethod
     def strip_text(cls, value: str | None) -> str | None:
-        if value is None:
-            return None
-
-        stripped = value.strip()
-        return stripped or None
+        return strip_optional_text(value)
 
     @field_validator("slug")
     @classmethod
     def normalize_slug(cls, value: str) -> str:
-        return value.strip().lower()
+        return normalize_lowercase(value)
 
 
 class CatalogRead(BaseModel):

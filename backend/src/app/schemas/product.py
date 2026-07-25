@@ -4,6 +4,8 @@ from uuid import UUID
 
 from pydantic import BaseModel, Field, field_validator
 
+from app.schemas.validators import normalize_uppercase, strip_optional_text
+
 
 class ProductCreate(BaseModel):
     catalog_id: UUID
@@ -36,21 +38,17 @@ class ProductCreate(BaseModel):
     )
     @classmethod
     def strip_text(cls, value: str | None) -> str | None:
-        if value is None:
-            return None
-
-        stripped = value.strip()
-        return stripped or None
+        return strip_optional_text(value)
 
     @field_validator("sku")
     @classmethod
     def normalize_sku(cls, value: str) -> str:
-        return value.strip().upper()
+        return normalize_uppercase(value)
 
     @field_validator("currency")
     @classmethod
     def normalize_currency(cls, value: str) -> str:
-        return value.strip().upper()
+        return normalize_uppercase(value)
 
 
 class ProductRead(BaseModel):

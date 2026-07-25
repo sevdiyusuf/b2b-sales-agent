@@ -1,27 +1,14 @@
-from typing import Annotated
-
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, status
 
 from app.api.dependencies import (
-    get_catalog_service,
-    get_request_id,
+    CatalogServiceDependency,
+    RequestIdDependency,
 )
-from app.application.services.catalog_service import CatalogService
 from app.domain.entities.catalog import Catalog
 from app.schemas.catalog import CatalogCreate, CatalogRead
 from app.schemas.common import ApiResponse, ResponseMeta
 
 router = APIRouter(prefix="/catalogs", tags=["catalogs"])
-
-CatalogServiceDependency = Annotated[
-    CatalogService,
-    Depends(get_catalog_service),
-]
-
-RequestIdDependency = Annotated[
-    str,
-    Depends(get_request_id),
-]
 
 
 def to_catalog_read(catalog: Catalog) -> CatalogRead:
