@@ -13,5 +13,5 @@ async def test_readiness_connects_to_postgresql(async_test_client) -> None:
 
     assert body["data"]["status"] == "ready"
     assert body["data"]["database"] == "reachable"
-    assert "b2b_sales_agent" in body["data"]["message"]
+    assert body["data"]["message"] == "PostgreSQL connection succeeded."
     assert body["meta"]["request_id"]

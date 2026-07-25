@@ -29,14 +29,17 @@ def create_application() -> FastAPI:
         version=settings.app_version,
         debug=settings.app_debug,
         lifespan=lifespan,
+        docs_url="/docs" if settings.docs_enabled else None,
+        redoc_url="/redoc" if settings.docs_enabled else None,
+        openapi_url="/openapi.json" if settings.docs_enabled else None,
     )
 
     application.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_origins,
         allow_credentials=True,
-        allow_methods=["*"],
-        allow_headers=["*"],
+        allow_methods=["GET", "POST", "OPTIONS"],
+        allow_headers=["Authorization", "Content-Type", "X-API-Key", "X-Request-ID"],
         expose_headers=[
             "X-Request-ID",
             "X-Process-Time-Ms",
@@ -51,11 +54,15 @@ def create_application() -> FastAPI:
 
     @application.get("/", tags=["root"])
     async def root() -> dict[str, str]:
-        return {
+        payload = {
             "message": "B2B Sales Agent API is running.",
             "version": settings.app_version,
-            "docs": "/docs",
         }
+
+        if settings.docs_enabled:
+            payload["docs"] = "/docs"
+
+        return payload
 
     return application
 

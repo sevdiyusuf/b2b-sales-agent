@@ -125,3 +125,42 @@ def test_openai_api_key_not_exposed_in_repr():
     )
     assert secret_key not in repr(settings)
     assert secret_key not in str(settings)
+
+
+def test_wildcard_cors_origin_rejected():
+    with pytest.raises(ValidationError):
+        Settings(
+            _env_file=None,
+            database_url="postgresql+asyncpg://test:test@localhost/test",
+            cors_origins=["*"],
+        )
+
+
+def test_production_requires_api_key():
+    with pytest.raises(ValidationError):
+        Settings(
+            _env_file=None,
+            database_url="postgresql+asyncpg://test:test@localhost/test",
+            app_env="production",
+        )
+
+
+def test_production_rejects_debug_mode():
+    with pytest.raises(ValidationError):
+        Settings(
+            _env_file=None,
+            database_url="postgresql+asyncpg://test:test@localhost/test",
+            app_env="production",
+            app_debug=True,
+            api_key=SecretStr("production-key"),
+        )
+
+
+def test_production_settings_disable_docs():
+    settings = Settings(
+        _env_file=None,
+        database_url="postgresql+asyncpg://test:test@localhost/test",
+        app_env="production",
+        api_key=SecretStr("production-key"),
+    )
+    assert settings.docs_enabled is False
